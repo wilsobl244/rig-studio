@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Rig Studio</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">R<span>✦</span></div><div><h1>Rig Studio</h1><small>Rig editor · 0.7</small></div></div>
+  <div class="actions" id="desktop-actions" hidden>
+    <select id="order" aria-label="PSD layer order" title="How layer records are stored in the PSD">
+      <option value="auto">Layer order: auto-detect</option>
+      <option value="bottom-first">Photoshop standard (bottom record first)</option>
+      <option value="top-first">Top record first (some exporters)</option>
+    </select>
+    <button id="import">Import PSD</button><button id="open">Open</button><button id="sample">Sample</button>
+    <span class="sep"></span>
+    <button id="save" title="Save (Ctrl+S)">Save</button><button id="save-as" title="Save as (Ctrl+Shift+S)">Save as</button>
+  </div>
+  <button id="auto-rig" class="primary" title="Generate deformers, meshes, clipping and keyforms">✦ Auto Rig</button><button id="quick-rig" title="Manual rigging, step by step: pick a part and a motion, then shape each key">✎ Quick Rig</button>
+  <button id="live" class="primary">Live</button><button id="run-script" title="Apply a JSON batch script (same operations as the CLI)">Script</button>
+  <div class="actions end">
+    <span id="status">Loading…</span>
+    <button id="undo" title="Undo (Ctrl+Z)">↶</button><button id="redo" title="Redo (Ctrl+Y)">↷</button>
+    <button id="help" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</header>
+<main id="main">
+  <aside class="panel left" id="left">
+    <div class="panel-title"><h2>Hierarchy</h2>
+      <div class="row tight"><button id="new-deformer" title="Add a rotation deformer">＋ Rot</button><button id="new-warp" title="Add a warp deformer around the selection">＋ Warp</button></div>
+    </div>
+    <input id="filter" placeholder="Search layers, deformers, parts…" aria-label="Search hierarchy">
+    <div class="tree-key"><span>◈ Rotation</span><span>▦ Warp</span><span>▧ Mesh</span><span id="count"></span></div>
+    <div id="tree" role="tree"></div>
+  </aside>
+  <div class="resizer" data-resize="left" title="Drag to resize"></div>
+  <section class="workspace">
+    <nav class="tools">
+      <div class="tabs" role="tablist">
+        <button data-mode="preview" class="active" title="Preview / select (V)">Preview</button>
+        <button data-mode="mesh" title="Edit mesh vertices (M)">Mesh</button>
+        <button data-mode="deformer" title="Edit pivots and warp lattices (D)">Deformer</button>
+      </div>
+      <div id="mesh-tools" class="tool-group" hidden>
+        <button data-tool="select" class="active" title="Select and move vertices (S)">Select</button>
+        <button data-tool="brush" title="Soft falloff brush (B)">Brush</button>
+        <button data-tool="add" title="Add a vertex inside a triangle or on an edge (A)">Add</button>
+        <label class="mini" title="Brush radius in screen pixels">r <input id="brush-radius" type="number" min="5" max="400" value="60"></label>
+        <button id="delete-vertex" title="Delete selected vertices (Del)">Delete</button>
+        <button id="subdivide" title="Split edges between selected vertices">Subdivide</button>
+        <button id="flip-edge" title="Flip the edge between two selected vertices">Flip</button>
+        <button id="pin" title="Pin / unpin selected vertices (P)">Pin</button>
+        <button id="remesh" title="Regenerate this layer's mesh">Remesh…</button>
+      </div>
+      <label class="mini toggle" title="Mirror edits to the left/right counterpart"><input id="symmetry" type="checkbox"> Symmetry</label>
+      <label class="mini toggle" title="Auto-key: move a slider, then drag the mesh or lattice and a keyform is created at that slider value (no need to add keys first)"><input id="autokey" type="checkbox"> Auto-key</label>
+      <label class="mini toggle" title="Preview spring physics: hair, ears and tail bounce when you move the head sliders (off while editing a keyform)"><input id="physics" type="checkbox" checked> Physics</label>
+      <div class="spacer"></div>
+      <button id="zoom-out" title="Zoom out">−</button><span id="zoom">100%</span><button id="zoom-in" title="Zoom in">＋</button>
+      <button id="fit" title="Fit character (F)">Fit</button><button id="fit-selected" title="Fit selection (Shift+F)">Fit sel.</button>
+    </nav>
+    <div id="mode-banner" class="banner rest">Rest pose · edits change the base artwork placement</div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" aria-label="Character render"></canvas>
+      <canvas id="overlay" aria-label="Editable mesh, pivots and lattices"></canvas>
+      <div id="wizard" class="wizard" hidden></div>
+      <div id="empty" hidden><h2>Open a rig project</h2><p id="empty-message">Import a layered PSD or open the sample.</p><button id="reload">Retry</button></div>
+    </div>
+    <footer><span id="hint">Click the character to select a part. Middle-drag or Shift-drag to pan, wheel to zoom.</span><span id="stats"></span></footer>
+  </section>
+  <div class="resizer" data-resize="right" title="Drag to resize"></div>
+  <aside class="panel right" id="right">
+    <details open class="section"><summary><h2>Inspector</h2></summary><div id="inspector"></div></details>
+    <details open class="section"><summary><h2>Parameters</h2><span class="grow"></span><button id="reset" title="Return all parameters to their defaults (0)">Reset pose</button><button id="new-param" title="Add a custom parameter">＋</button></summary>
+      <input id="param-filter" placeholder="Filter parameters…" aria-label="Filter parameters"><div id="params"></div></details>
+    <details open class="section keybox"><summary><h2>Keyforms</h2></summary>
+      <div id="key-info"></div><div id="bindings"></div><div id="key-edit"></div></details>
+    <details class="section checks"><summary><h2>Project checks</h2><span id="check-count" class="badge"></span></summary><ul id="warnings"></ul></details>
+  </aside>
+</main>
+<div id="toasts" aria-live="polite"></div>
+<div id="menu" class="context-menu" hidden role="menu"></div>
+<dialog id="form-dialog"><form method="dialog" id="form"><h2 id="form-title"></h2><div id="form-body"></div><p id="form-error" class="error"></p><div class="row end"><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary" id="form-ok">Apply</button></div></form></dialog>
+<dialog id="autorig-dialog" class="wide"><form method="dialog">
+  <h2>Auto Rig</h2>
+  <p class="note">Recognised parts drive what gets generated. Fix any wrong assignment here; your choices are saved with the project.</p>
+  <div id="ar-issues"></div>
+  <div class="ar-table-wrap"><table id="ar-table"><thead><tr><th>Layer</th><th>Part</th><th>Side</th></tr></thead><tbody></tbody></table></div>
+  <fieldset><legend>When bindings already exist</legend>
+    <label><input type="radio" name="ar-mode" value="fill"> Add missing rigging only (keeps your bindings; updates keys from older Auto Rig versions)</label>
+    <label><input type="radio" name="ar-mode" value="refresh" checked> Regenerate auto-generated bindings (keeps your manual edits) — recommended</label>
+    <label><input type="radio" name="ar-mode" value="replace-all"> Replace everything, including manual edits <span id="ar-manual" class="warning"></span></label>
+  </fieldset>
+  <label class="inline"><input type="checkbox" id="ar-remesh" checked> Remesh facial features at a suitable density (only layers without manual vertex keys)</label>
+  <div class="row end"><button value="cancel">Cancel</button><button value="run" class="primary">Generate rig</button></div>
+</form></dialog>
+<dialog id="report-dialog" class="wide"><form method="dialog"><h2 id="report-title"></h2><div id="report-body"></div><div class="row end"><button value="ok" class="primary">Close</button></div></form></dialog>
+<script src="./anatomy.js"></script><script src="./rig-core.js"></script><script src="./rig-mesh.js"></script><script src="./rig-auto.js"></script><script src="./rig-ops.js"></script>
+<script src="./renderer.js"></script><script src="./motion.js"></script><script src="./devices.js"></script><script src="./repair.js"></script><script src="./live-tools.js"></script><script src="./live.js"></script><script src="./lab.js"></script><script src="./app.js"></script>
+</body>
+</html>

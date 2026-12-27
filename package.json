@@ -1,0 +1,68 @@
+{
+  "name": "rig-studio-desktop",
+  "version": "0.8.9",
+  "private": true,
+  "type": "module",
+  "description": "Rig Studio - 2D avatar rigging, live face tracking and streaming",
+  "engines": {
+    "node": ">=20"
+  },
+  "productName": "Rig Studio",
+  "main": "desktop/main.mjs",
+  "author": "Rig Studio",
+  "bin": {
+    "rigstudio": "src/cli.mjs"
+  },
+  "scripts": {
+    "start": "node launch.cjs",
+    "dev": "node src/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "cli": "node src/cli.mjs",
+    "rig": "node src/cli.mjs import",
+    "inspect": "node src/cli.mjs inspect",
+    "validate": "node src/cli.mjs validate",
+    "edit": "node src/cli.mjs edit",
+    "build": "electron-builder --win --x64 --dir",
+    "dist": "electron-builder --win nsis portable --x64",
+    "smoke": "node launch.cjs smoke.mjs",
+    "predist": "node -e \"require('electron')\"",
+    "prebuild": "node -e \"require('electron')\""
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "prettier": "^3.10.3"
+  },
+  "build": {
+    "appId": "com.rigstudio.desktop",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "desktop/**/*",
+      "web/**/*",
+      "src/**/*",
+      "output/**/*",
+      "README.md",
+      "Guide.md",
+      "!web/wasm/mask_*"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh"
+    },
+    "portable": {
+      "artifactName": "Rig Studio Portable ${version}.exe"
+    },
+    "compression": "normal",
+    "directories": {
+      "output": "dist/0.8.9"
+    }
+  }
+}
